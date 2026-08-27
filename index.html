@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <title>代理 URL 实时转换器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-optical-sizing: auto;
+      background: #f4f3ef;
+      color: #1d1d1f;
+      --ink: #1d1d1f; --muted: #6e6e73; --line: rgba(60, 60, 67, .18);
+      --surface: rgba(255, 255, 255, .72); --surface-solid: #fff;
+      --blue: #0071e3; --blue-deep: #0066cc; --green: #25844f; --amber: #b25e09;
+      --shadow: 0 24px 64px rgba(39, 38, 34, .11), 0 2px 7px rgba(39, 38, 34, .05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px; min-height: 100vh; margin: 0; padding: clamp(24px, 6vw, 80px) 20px;
+      background: radial-gradient(circle at 5% 0%, rgba(255, 206, 121, .29), transparent 28rem), radial-gradient(circle at 100% 100%, rgba(151, 204, 255, .24), transparent 30rem), #f4f3ef;
+    }
+    main { width: min(100%, 840px); margin: 0 auto; }
+    .hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin: 0 4px 28px; }
+    .eyebrow { margin: 0 0 8px; color: var(--blue); font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.04; }
+    .hero p:last-child { max-width: 31ch; margin: 10px 0 0; color: var(--muted); font-size: .98rem; letter-spacing: -.01em; line-height: 1.5; }
+    .privacy-note { flex: 0 0 auto; margin: 0 0 4px; color: var(--muted); font-size: .78rem; white-space: nowrap; }
+    .privacy-note::before { display: inline-block; width: 7px; height: 7px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--green); content: ""; }
+    .converter { overflow: hidden; border: 1px solid rgba(255,255,255,.72); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(28px) saturate(150%); -webkit-backdrop-filter: blur(28px) saturate(150%); }
+    .input-section { padding: clamp(20px, 4vw, 34px); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+    label, .field-label { display: block; color: #3a3a3c; font-size: .86rem; font-weight: 600; letter-spacing: -.01em; }
+    .clear-button { min-height: 28px; padding: 3px 7px; border: 0; border-radius: 8px; color: var(--blue); background: transparent; cursor: pointer; font: inherit; font-size: .8rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s ease, background-color .2s ease; }
+    .clear-button.visible { opacity: 1; pointer-events: auto; }
+    .clear-button:hover { background: rgba(0, 113, 227, .1); }
+    input, textarea, button { font: inherit; }
+    #inputUrl { display: block; width: 100%; min-height: 58px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 15px; outline: none; color: var(--ink); background: rgba(255,255,255,.76); box-shadow: inset 0 1px 1px rgba(0,0,0,.02); font-size: 1rem; line-height: 1.45; transition: border-color .25s ease, box-shadow .25s ease, background-color .25s ease; }
+    #inputUrl::placeholder { color: #929297; }
+    #inputUrl:focus { border-color: rgba(0, 113, 227, .82); background: #fff; box-shadow: 0 0 0 4px rgba(0, 113, 227, .16); }
+    .hint { margin: 10px 2px 0; color: var(--muted); font-size: .79rem; line-height: 1.45; }
+    .result-section { min-width: 0; padding: clamp(20px, 4vw, 34px); border-top: 1px solid rgba(60, 60, 67, .1); background: rgba(248, 248, 250, .56); }
+    .status { display: inline-flex; align-items: center; gap: 6px; min-height: 23px; padding: 3px 9px; border-radius: 999px; color: var(--muted); background: rgba(118, 118, 128, .1); font-size: .75rem; font-weight: 600; transition: background-color .2s ease, color .2s ease; }
+    .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.success { color: var(--green); background: rgba(37, 132, 79, .11); }
+    .status.error { color: var(--amber); background: rgba(178, 94, 9, .1); }
+    .origin { margin: 0 0 16px; padding: 12px 14px; overflow: hidden; border: 1px solid rgba(60, 60, 67, .1); border-radius: 12px; color: var(--muted); background: rgba(255,255,255,.6); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .78rem; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+    .origin:empty::after { content: "代理服务器地址会显示在这里"; font-family: inherit; }
+    .result-box { display: block; width: 100%; max-width: 100%; min-width: 0; min-height: 116px; padding: 16px 17px; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); background: var(--surface-solid); box-shadow: 0 2px 8px rgba(40,40,45,.035); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .88rem; line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
+    .result-box.empty { color: #8e8e93; font-family: inherit; font-size: .9rem; }
+    .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    #copyBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 108px; min-height: 44px; padding: 10px 17px; border: 0; border-radius: 12px; color: #fff; background: var(--blue); box-shadow: 0 5px 12px rgba(0, 113, 227, .2); cursor: pointer; font-size: .92rem; font-weight: 600; letter-spacing: -.01em; transition: transform .18s ease, background-color .2s ease, box-shadow .2s ease, opacity .2s ease; }
+    #copyBtn:hover:not(:disabled) { background: var(--blue-deep); box-shadow: 0 7px 16px rgba(0, 102, 204, .28); }
+    #copyBtn:active:not(:disabled) { transform: scale(.97); transition-duration: .08s; }
+    #copyBtn:focus-visible, .clear-button:focus-visible { outline: 3px solid rgba(0, 113, 227, .32); outline-offset: 2px; }
+    #copyBtn:disabled { cursor: not-allowed; opacity: .38; box-shadow: none; }
+    .copy-icon { width: 15px; height: 15px; fill: currentColor; }
+    @media (max-width: 570px) { body { padding-inline: 14px; } .hero { display: block; margin-bottom: 20px; } .privacy-note { margin-top: 14px; } .converter { border-radius: 20px; } .origin { white-space: normal; overflow-wrap: anywhere; } .actions { justify-content: stretch; } #copyBtn { width: 100%; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+    @media (prefers-reduced-transparency: reduce) { .converter { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+    @media (prefers-contrast: more) { .converter, #inputUrl, .result-box, .origin { border-color: #555; } .result-section { background: #fff; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div><p class="eyebrow">URL Utility</p><h1>代理 URL 转换器</h1><p>粘贴代理链接，即时还原为可直接访问的原始地址。</p></div>
+      <p class="privacy-note">仅在此设备处理</p>
+    </header>
+    <section class="converter" aria-label="代理 URL 转换工具">
+      <div class="input-section">
+        <div class="section-head"><label for="inputUrl">代理链接</label><button class="clear-button" id="clearBtn" type="button">清除</button></div>
+        <input id="inputUrl" type="url" inputmode="url" spellcheck="false" placeholder="在这里粘贴完整代理 URL" autocomplete="off" autofocus>
+        <p class="hint">支持包含 <code>/https/443/…</code> 或 <code>/http/80/…</code> 的代理地址。</p>
+      </div>
+      <div class="result-section" aria-live="polite">
+        <div class="section-head"><span class="field-label">还原结果</span><span class="status" id="status">等待输入</span></div>
+        <div class="origin" id="proxyOrigin" aria-label="代理服务器地址"></div>
+        <output class="result-box empty" id="outputUrl">转换后的地址会显示在这里</output>
+        <div class="actions"><button id="copyBtn" type="button" disabled><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H6a3 3 0 0 0-3 3v10h2V4a1 1 0 0 1 1-1h10V1Zm2 4H10a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V8a3 3 0 0 0-3-3Zm1 15a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v12Z"/></svg><span id="copyLabel">复制地址</span></button></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const inputEl = document.getElementById('inputUrl');
+    const proxyOriginEl = document.getElementById('proxyOrigin');
+    const outputEl = document.getElementById('outputUrl');
+    const copyBtn = document.getElementById('copyBtn');
+    const copyLabel = document.getElementById('copyLabel');
+    const statusEl = document.getElementById('status');
+    const clearBtn = document.getElementById('clearBtn');
+    function setStatus(message, kind = '') { statusEl.textContent = message; statusEl.className = `status ${kind}`.trim(); }
+    function showResult(value = '') { outputEl.textContent = value || '转换后的地址会显示在这里'; outputEl.classList.toggle('empty', !value); copyBtn.disabled = !value; }
+    function extractProxyOrigin(urlStr) { try { return new URL(urlStr.trim()).origin; } catch { return ''; } }
+    function convert(rawInput) {
+      const input = rawInput.trim();
+      clearBtn.classList.toggle('visible', Boolean(input));
+      proxyOriginEl.textContent = extractProxyOrigin(input);
+      if (!input) { showResult(); setStatus('等待输入'); return; }
+      const match = input.match(/\/(https|http)\/(\d+)\//);
+      if (!match) { showResult(); setStatus('未识别代理格式', 'error'); return; }
+      const protocol = `${match[1]}://`; const port = match[2];
+      const afterProtocol = input.slice(match.index + match[0].length);
+      const yitlinkIndex = afterProtocol.indexOf('/yitlink/');
+      if (yitlinkIndex === -1) { showResult(); setStatus('未找到目标路径', 'error'); return; }
+      const domainParts = afterProtocol.slice(0, yitlinkIndex).split('/').filter(Boolean);
+      if (!domainParts.length) { showResult(); setStatus('未识别目标域名', 'error'); return; }
+      const target = `${protocol}${domainParts.reverse().join('.')}:${port}/${afterProtocol.slice(yitlinkIndex + '/yitlink/'.length)}`;
+      showResult(target); setStatus('已准备好复制', 'success');
+    }
+    async function copyText(value) {
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(value); return; }
+      const helper = document.createElement('textarea'); helper.value = value; helper.style.position = 'fixed'; helper.style.opacity = '0'; document.body.append(helper); helper.select();
+      const copied = document.execCommand('copy'); helper.remove(); if (!copied) throw new Error('Copy command failed');
+    }
+    inputEl.addEventListener('input', () => convert(inputEl.value));
+    clearBtn.addEventListener('click', () => { inputEl.value = ''; convert(''); inputEl.focus(); });
+    copyBtn.addEventListener('click', async () => {
+      const value = outputEl.classList.contains('empty') ? '' : outputEl.textContent; if (!value) return;
+      try { await copyText(value); copyLabel.textContent = '已复制'; setStatus('已复制到剪贴板', 'success'); window.setTimeout(() => { copyLabel.textContent = '复制地址'; if (!copyBtn.disabled) setStatus('已准备好复制', 'success'); }, 1600); }
+      catch { copyLabel.textContent = '复制失败'; setStatus('请手动复制结果', 'error'); window.setTimeout(() => { copyLabel.textContent = '复制地址'; }, 1600); }
+    });
+  </script>
+</body>
+</html>
